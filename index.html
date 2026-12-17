@@ -58,82 +58,8 @@
       </header>
 
       <section class="projects">
-        <h2>Projects</h2>
-        <div class="project-grid">
-          <!-- Project 3 -->
-          <article class="project-card">
-            <div class="project-header">
-              <h3>Nikki Pixel Journal</h3>
-              <div class="project-links">
-                <a
-                  href="https://nikki-pixel-journal.netlify.app/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >Live</a
-                >
-                <a
-                  href="https://github.com/pras-1n/daily_journal"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >Code</a
-                >
-              </div>
-            </div>
-            <p>
-              A retro pixel-style Japanese-English daily journal with daily
-              prompts, offline-first storage, archive search, and cross-device
-              cloud sync via Supabase.
-            </p>
-            <ul class="tags">
-              <li>JavaScript</li>
-              <li>HTML</li>
-              <li>CSS</li>
-              <li>Supabase</li>
-            </ul>
-          </article>
-          <!-- Project 1-->
-          <article class="project-card">
-            <div class="project-header">
-              <h3>To-Do List</h3>
-              <div class="project-links">
-                <a href="#" target="_blank">Live</a>
-                <a href="https://github.com/pras-1n/to-do-list" target="_blank"
-                  >Code</a
-                >
-              </div>
-            </div>
-            <p>
-              A task management application. Features theme toggling, inline
-              editing, local storage persistence. Built with Vanilla JS.
-            </p>
-            <ul class="tags">
-              <li>JavaScript</li>
-              <li>HTML</li>
-              <li>CSS</li>
-            </ul>
-          </article>
-          <!-- Project 2-->
-          <article class="project-card">
-            <div class="project-header">
-              <h3>Weather App</h3>
-              <div class="project-links">
-                <a href="#" target="_blank">Live</a>
-                <a href="https://github.com/pras-1n/weather-app" target="_blank"
-                  >Code</a
-                >
-              </div>
-            </div>
-            <p>
-              A straightforward weather forecasting tool providing real-time
-              data. Designed to deliver information quickly without visual
-              clutter.
-            </p>
-            <ul class="tags">
-              <li>JavaScript</li>
-              <li>HTML</li>
-              <li>CSS</li>
-            </ul>
-          </article>
+        <div class="project-grid" id="project-grid">
+          <p>Loading projects...</p>
         </div>
       </section>
 
@@ -143,6 +69,91 @@
     </main>
     <script>
       document.getElementById("year").textContent = new Date().getFullYear();
+
+      const USER = "pras-1n";
+      const TOPIC = "portfolio";
+      const grid = document.getElementById("project-grid");
+
+      async function getRepos() {
+      // cache for 10 min so refreshes don't hit GitHub's rate limit
+    try {
+      const cached = JSON.parse(sessionStorage.getItem("repos") || "null");
+      if (cached && Date.now() - cached.time < 600000) return cached.data;
+    } catch (e) {}
+
+    const res = await fetch(
+      `https://api.github.com/users/${USER}/repos?per_page=100&sort=pushed`
+    );
+    if (!res.ok) throw new Error("GitHub API error " + res.status);
+    const data = await res.json();
+
+    try {
+      sessionStorage.setItem("repos", JSON.stringify({ time: Date.now(), data }));
+    } catch (e) {}
+    return data;
+  }
+
+  function card(repo) {
+    const article = document.createElement("article");
+    article.className = "project-card";
+
+    const header = document.createElement("div");
+    header.className = "project-header";
+
+    const title = document.createElement("h3");
+    title.textContent = repo.name
+      .replace(/[-_]/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const links = document.createElement("div");
+    links.className = "project-links";
+
+    if (repo.homepage) {
+      const live = document.createElement("a");
+      live.href = repo.homepage;
+      live.target = "_blank";
+      live.rel = "noopener noreferrer";
+      live.textContent = "Live";
+      links.appendChild(live);
+    }
+    const code = document.createElement("a");
+    code.href = repo.html_url;
+    code.target = "_blank";
+    code.rel = "noopener noreferrer";
+    code.textContent = "Code";
+    links.appendChild(code);
+
+    header.append(title, links);
+
+    const desc = document.createElement("p");
+    desc.textContent = repo.description || "";
+
+    const tags = document.createElement("ul");
+    tags.className = "tags";
+    const labels = [repo.language, ...(repo.topics || []).filter((t) => t !== TOPIC)];
+    for (const l of labels.filter(Boolean)) {
+      const li = document.createElement("li");
+      li.textContent = l;
+      tags.appendChild(li);
+    }
+
+    article.append(header, desc, tags);
+    return article;
+  }
+
+  getRepos()
+    .then((repos) => {
+      const mine = repos.filter((r) => !r.fork && (r.topics || []).includes(TOPIC));
+      grid.innerHTML = "";
+      if (mine.length === 0) {
+        grid.textContent = "No projects yet.";
+        return;
+      }
+      mine.forEach((r) => grid.appendChild(card(r)));
+    })
+    .catch(() => {
+      grid.textContent = "Couldn't load projects right now.";
+    });
     </script>
   </body>
 </html>
